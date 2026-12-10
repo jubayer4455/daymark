@@ -129,19 +129,65 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
     };
   }, [data.activeTimer.status, data.settings.ambientSound]);
 
-  // Check optional Supabase session once on mount
+  // Check optional Supabase session once on mount and pull remote changes
   useEffect(() => {
     if (!supabaseEnabled) return;
     let mounted = true;
-    void getCurrentUser().then((user) => {
-      if (mounted && user) {
-        setCloudUser(user);
+    void getCurrentUser().then(async (user) => {
+      if (!mounted || !user) return;
+      setCloudUser(user);
+      setSyncing(true);
+      const res = await syncWithSupabase(data);
+      if (!mounted) return;
+      setSyncing(false);
+      if (res.error) {
+        setSyncError(res.error);
+      } else {
+        setData(res.merged);
       }
     });
     return () => {
       mounted = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabaseEnabled]);
+
+  // Auto-sync in background 3s after local edits when signed in
+  const syncMarker = useMemo(() => {
+    let maxUpdated = data.settings.updatedAt;
+    for (const s of data.subjects) if (s.updatedAt > maxUpdated) maxUpdated = s.updatedAt;
+    for (const s of data.sessions) if (s.updatedAt > maxUpdated) maxUpdated = s.updatedAt;
+    for (const t of data.tasks) if (t.updatedAt > maxUpdated) maxUpdated = t.updatedAt;
+    return `${data.subjects.length}:${data.sessions.length}:${data.tasks.length}:${maxUpdated}`;
+  }, [data.subjects, data.sessions, data.tasks, data.settings.updatedAt]);
+
+  const lastSyncedMarkerRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!supabaseEnabled || !cloudUser) return;
+    if (lastSyncedMarkerRef.current === null) {
+      lastSyncedMarkerRef.current = syncMarker;
+      return;
+    }
+    if (syncMarker === lastSyncedMarkerRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (syncing) return;
+      lastSyncedMarkerRef.current = syncMarker;
+      setSyncing(true);
+      void syncWithSupabase(data).then((res) => {
+        setSyncing(false);
+        if (res.error) {
+          setSyncError(res.error);
+        } else {
+          setSyncError(null);
+          setData(res.merged);
+        }
+      });
+    }, 3000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncMarker, cloudUser, supabaseEnabled]);
 
   // Tick every 250ms while running; update every 60s when idle so todayKey stays fresh across midnight
   useEffect(() => {

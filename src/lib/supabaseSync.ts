@@ -129,7 +129,8 @@ export async function syncWithSupabase(local: DaymarkData): Promise<{ merged: Da
             color: s.color,
             updated_at: s.updatedAt,
             deleted_at: s.deletedAt ?? null
-          }))
+          })),
+          { onConflict: 'user_id,id' }
         )
       : Promise.resolve({ error: null }),
     mergedSessions.length
@@ -146,7 +147,8 @@ export async function syncWithSupabase(local: DaymarkData): Promise<{ merged: Da
             note: s.note,
             updated_at: s.updatedAt,
             deleted_at: s.deletedAt ?? null
-          }))
+          })),
+          { onConflict: 'user_id,id' }
         )
       : Promise.resolve({ error: null }),
     mergedTasks.length
@@ -160,7 +162,8 @@ export async function syncWithSupabase(local: DaymarkData): Promise<{ merged: Da
             completed: t.completed,
             updated_at: t.updatedAt,
             deleted_at: t.deletedAt ?? null
-          }))
+          })),
+          { onConflict: 'user_id,id' }
         )
       : Promise.resolve({ error: null }),
     client.from('user_settings').upsert({

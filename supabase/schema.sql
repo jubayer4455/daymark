@@ -1,22 +1,24 @@
--- Daymark Optional Cloud Sync Schema for Supabase (Postgres)
--- Run this in Supabase SQL Editor ONLY if you want multi-device cloud backup & sync.
--- The app works 100% offline without Supabase when env vars are left blank.
+-- Daymark Cloud Sync Schema for Supabase (Postgres)
+-- Multi-user safe composite primary keys (user_id, id) + strict RLS.
 
 create extension if not exists pgcrypto;
 
 -- 1. Subjects / Study Tags
 create table if not exists public.subjects (
-  id text primary key,
+  id text not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null,
   color text not null,
   updated_at bigint not null,
-  deleted_at bigint
+  deleted_at bigint,
+  primary key (user_id, id)
 );
 
 create index if not exists idx_subjects_user_updated
   on public.subjects (user_id, updated_at);
 
+revoke all on table public.subjects from anon;
+grant select, insert, update, delete on table public.subjects to authenticated;
 alter table public.subjects enable row level security;
 
 create policy "Users can view own subjects"
@@ -42,7 +44,7 @@ create policy "Users can delete own subjects"
 
 -- 2. Date-wise Study Sessions
 create table if not exists public.study_sessions (
-  id text primary key,
+  id text not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   date_key text not null,
   subject_id text not null,
@@ -52,7 +54,8 @@ create table if not exists public.study_sessions (
   mode text not null check (mode in ('stopwatch', 'pomodoro', 'manual')),
   note text not null default '',
   updated_at bigint not null,
-  deleted_at bigint
+  deleted_at bigint,
+  primary key (user_id, id)
 );
 
 create index if not exists idx_study_sessions_user_date
@@ -61,6 +64,8 @@ create index if not exists idx_study_sessions_user_date
 create index if not exists idx_study_sessions_user_updated
   on public.study_sessions (user_id, updated_at);
 
+revoke all on table public.study_sessions from anon;
+grant select, insert, update, delete on table public.study_sessions to authenticated;
 alter table public.study_sessions enable row level security;
 
 create policy "Users can view own sessions"
@@ -86,19 +91,22 @@ create policy "Users can delete own sessions"
 
 -- 3. Daily Study Checklist Tasks
 create table if not exists public.study_tasks (
-  id text primary key,
+  id text not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   date_key text not null,
   subject_id text,
   title text not null,
   completed boolean not null default false,
   updated_at bigint not null,
-  deleted_at bigint
+  deleted_at bigint,
+  primary key (user_id, id)
 );
 
 create index if not exists idx_study_tasks_user_date
   on public.study_tasks (user_id, date_key);
 
+revoke all on table public.study_tasks from anon;
+grant select, insert, update, delete on table public.study_tasks to authenticated;
 alter table public.study_tasks enable row level security;
 
 create policy "Users can view own tasks"
@@ -133,6 +141,8 @@ create table if not exists public.user_settings (
   updated_at bigint not null
 );
 
+revoke all on table public.user_settings from anon;
+grant select, insert, update, delete on table public.user_settings to authenticated;
 alter table public.user_settings enable row level security;
 
 create policy "Users can view own settings"
