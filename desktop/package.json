@@ -1,0 +1,10 @@
+{
+  "name": "daymark-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.cjs",
+  "devDependencies": {
+    "@electron/packager": "^18.4.4",
+    "electron": "^35.0.0"
+  }
+}

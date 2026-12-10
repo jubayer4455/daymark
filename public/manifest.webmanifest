@@ -1,0 +1,17 @@
+{
+  "name": "Daymark — Study Timer & Daily Log",
+  "short_name": "Daymark",
+  "description": "Focused study timer with date-wise logs, heatmap calendar, daily goals, and optional cloud sync.",
+  "start_url": "./?mode=app",
+  "display": "standalone",
+  "background_color": "#121210",
+  "theme_color": "#121210",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

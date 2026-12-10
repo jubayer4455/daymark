@@ -1,0 +1,10 @@
+node_modules
+dist
+android
+ios
+desktop/node_modules
+desktop/dist
+.env
+.env.local
+.vercel
+*.log

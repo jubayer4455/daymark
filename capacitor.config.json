@@ -1,0 +1,8 @@
+{
+  "appId": "app.daymark.study",
+  "appName": "Daymark",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#121210"
+  }
+}
