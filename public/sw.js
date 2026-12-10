@@ -1,9 +1,9 @@
-const CACHE = 'daymark-v1';
+const CACHE = 'daymark-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(['./', './icon.svg', './manifest.webmanifest']).catch(() => {}))
+    caches.open(CACHE).then((cache) => cache.addAll(['./', './icon.svg', './icon-192.png', './manifest.webmanifest']).catch(() => {}))
   );
 });
 

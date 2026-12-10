@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Minimize2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { Check, Eye, Minimize2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { useDaymark } from '../context/DaymarkContext';
 import { formatClock } from '../lib/time';
 
@@ -9,6 +9,7 @@ export const ZenOverlay: React.FC = () => {
     elapsedMs,
     zenOpen,
     setZenOpen,
+    wakeLockSupported,
     startTimer,
     pauseTimer,
     finishAndLogTimer,
@@ -46,6 +47,20 @@ export const ZenOverlay: React.FC = () => {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {wakeLockSupported && (
+            <button
+              type="button"
+              onClick={() => updateSettings({ keepScreenAwake: !data.settings.keepScreenAwake })}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs ${
+                data.settings.keepScreenAwake
+                  ? 'border-[#D96B3B] bg-[#D96B3B]/15 text-[#F2EFE9]'
+                  : 'border-[#2C2C27] bg-[#1A1A17] text-[#A19B8F] hover:text-[#F2EFE9]'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>{data.settings.keepScreenAwake ? 'Awake On' : 'Keep Awake'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={cycleAmbient}
@@ -113,6 +128,7 @@ export const ZenOverlay: React.FC = () => {
 
       <div className="text-center text-xs text-[#6D685E]">
         Timestamps stay accurate even if you lock your screen.
+        <span className="hidden sm:inline"> • Space Start/Pause • S Save • Z Exit</span>
       </div>
     </div>
   );

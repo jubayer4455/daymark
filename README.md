@@ -38,6 +38,21 @@ npm run build
    - Framework Preset: `Vite` (Build Command: `npm run build`, Output Directory: `dist`).
    - Add Environment Variable: `VITE_GITHUB_REPO=your-github-username/your-repo-name` so the Download buttons on the landing page point directly to your GitHub Release `.apk` and `.zip`.
 
+## Optional: Signed Release APKs (For Seamless App Updates)
+
+By default, GitHub Actions builds a debug-signed `.apk` so you can install it immediately with zero setup. To sign release APKs with your own permanent keystore (so future updates install cleanly without losing local data):
+
+```bash
+keytool -genkey -v -keystore daymark-release.keystore -alias daymark -keyalg RSA -keysize 2048 -validity 10000
+base64 -w 0 daymark-release.keystore
+```
+
+Add four GitHub Repository Secrets (`Settings → Secrets and variables → Actions`):
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEY_ALIAS` (`daymark`)
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_PASSWORD`
+
 ## Optional: Enable Supabase Multi-Device Cloud Sync
 
 Skip this step if you only want local offline storage + JSON/CSV backups.

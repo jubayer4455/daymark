@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BarChart2,
@@ -36,12 +36,55 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string; icon: React.ComponentType<{ 
 ];
 
 export const Workspace: React.FC<WorkspaceProps> = ({ onOpenLanding }) => {
-  const { data, todayKey, dailyMap, streaks, updateSettings, cloudUser, supabaseEnabled } = useDaymark();
+  const {
+    data,
+    todayKey,
+    elapsedMs,
+    dailyMap,
+    streaks,
+    zenOpen,
+    setZenOpen,
+    startTimer,
+    pauseTimer,
+    finishAndLogTimer,
+    updateSettings,
+    cloudUser,
+    supabaseEnabled
+  } = useDaymark();
   const [tab, setTab] = useState<WorkspaceTab>('timer');
 
   const isPackaged = isPackagedAppEnvironment();
   const todayTotalSec = dailyMap.get(todayKey)?.totalSec ?? 0;
   const isRunning = data.activeTimer.status === 'running';
+
+  // Desktop keyboard shortcuts (Space: Start/Pause, Z: Zen, S: Finish & Save)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) return;
+      if (tab !== 'timer' && !zenOpen) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (isRunning) pauseTimer();
+        else startTimer();
+      } else if (e.key === 'z' || e.key === 'Z') {
+        e.preventDefault();
+        setZenOpen(!zenOpen);
+      } else if ((e.key === 's' || e.key === 'S') && elapsedMs >= 10000) {
+        e.preventDefault();
+        finishAndLogTimer();
+        if (zenOpen) setZenOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tab, zenOpen, isRunning, elapsedMs, startTimer, pauseTimer, finishAndLogTimer, setZenOpen]);
 
   const toggleTheme = () => {
     updateSettings({ theme: data.settings.theme === 'dark' ? 'light' : 'dark' });

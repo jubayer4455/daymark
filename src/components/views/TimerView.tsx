@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Check,
+  Eye,
   Flame,
   Maximize2,
   Pause,
@@ -12,7 +13,7 @@ import {
   VolumeX
 } from 'lucide-react';
 import { useDaymark } from '../../context/DaymarkContext';
-import { formatClock, formatDuration } from '../../lib/time';
+import { daysUntilDate, formatClock, formatDuration } from '../../lib/time';
 import type { StudySession } from '../../types';
 import { ManualSessionModal } from '../ManualSessionModal';
 import { SessionList } from '../SessionList';
@@ -25,6 +26,7 @@ export const TimerView: React.FC = () => {
     dailyMap,
     streaks,
     setZenOpen,
+    wakeLockSupported,
     setTimerMode,
     setPomodoroPhase,
     setTimerSubject,
@@ -108,6 +110,11 @@ export const TimerView: React.FC = () => {
     setQuickTask('');
   };
 
+  const examDaysLeft = useMemo(
+    () => daysUntilDate(data.settings.targetExamDate, todayKey),
+    [data.settings.targetExamDate, todayKey]
+  );
+
   const cycleAmbient = () => {
     const order = ['off', 'brown', 'rain'] as const;
     const next = order[(order.indexOf(data.settings.ambientSound) + 1) % order.length];
@@ -140,6 +147,23 @@ export const TimerView: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1.5">
+              {wakeLockSupported && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSettings({ keepScreenAwake: !data.settings.keepScreenAwake })
+                  }
+                  title="Keep screen awake while timer is running"
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${
+                    data.settings.keepScreenAwake
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Awake</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={cycleAmbient}
@@ -350,6 +374,9 @@ export const TimerView: React.FC = () => {
             {savedToast && (
               <p className="mt-3 text-xs font-medium text-[var(--success)]">{savedToast}</p>
             )}
+            <p className="mt-3 hidden text-[11px] text-[var(--text-faint)] sm:block">
+              Space Start/Pause • Z Zen • S Save
+            </p>
           </div>
         </section>
 
@@ -407,6 +434,21 @@ export const TimerView: React.FC = () => {
                 + Log past study
               </button>
             </div>
+
+            {examDaysLeft !== null && (
+              <div className="mt-3 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs">
+                <span className="truncate text-[var(--text-muted)]">
+                  {data.settings.targetExamTitle.trim() || 'Target Exam'}
+                </span>
+                <span className="font-mono-num shrink-0 font-semibold text-[var(--accent)]">
+                  {examDaysLeft === 0
+                    ? 'Today'
+                    : examDaysLeft > 0
+                      ? `in ${examDaysLeft} ${examDaysLeft === 1 ? 'day' : 'days'}`
+                      : `${Math.abs(examDaysLeft)}d ago`}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Today Checklist Quick Card */}

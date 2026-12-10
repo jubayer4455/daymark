@@ -62,7 +62,7 @@ export async function syncWithSupabase(local: DaymarkData): Promise<{ merged: Da
     client.from('subjects').select('id,name,color,updated_at,deleted_at'),
     client.from('study_sessions').select('id,date_key,subject_id,start_time,end_time,duration_sec,mode,note,updated_at,deleted_at'),
     client.from('study_tasks').select('id,date_key,subject_id,title,completed,updated_at,deleted_at'),
-    client.from('user_settings').select('daily_goal_minutes,pomodoro_focus_min,pomodoro_short_break_min,pomodoro_long_break_min,theme,updated_at').maybeSingle()
+    client.from('user_settings').select('daily_goal_minutes,pomodoro_focus_min,pomodoro_short_break_min,pomodoro_long_break_min,theme,keep_screen_awake,target_exam_title,target_exam_date,updated_at').maybeSingle()
   ]);
 
   const firstErr = subRes.error || sesRes.error || taskRes.error || setRes.error;
@@ -114,6 +114,9 @@ export async function syncWithSupabase(local: DaymarkData): Promise<{ merged: Da
       pomodoroShortBreakMin: setRes.data.pomodoro_short_break_min,
       pomodoroLongBreakMin: setRes.data.pomodoro_long_break_min,
       theme: setRes.data.theme === 'light' ? 'light' : 'dark',
+      keepScreenAwake: Boolean(setRes.data.keep_screen_awake),
+      targetExamTitle: setRes.data.target_exam_title ?? '',
+      targetExamDate: setRes.data.target_exam_date ?? '',
       updatedAt: Number(setRes.data.updated_at)
     };
   }
@@ -173,6 +176,9 @@ export async function syncWithSupabase(local: DaymarkData): Promise<{ merged: Da
       pomodoro_short_break_min: mergedSettings.pomodoroShortBreakMin,
       pomodoro_long_break_min: mergedSettings.pomodoroLongBreakMin,
       theme: mergedSettings.theme,
+      keep_screen_awake: mergedSettings.keepScreenAwake,
+      target_exam_title: mergedSettings.targetExamTitle,
+      target_exam_date: mergedSettings.targetExamDate,
       updated_at: mergedSettings.updatedAt
     })
   ]);

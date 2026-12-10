@@ -64,15 +64,52 @@ jobs:
           name: web-dist
           path: dist
 
-      - name: Generate Android project & build APK
+      - name: Generate Android project & launcher icons
         run: |
           npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
           npx cap add android
           npx cap sync android
+          for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            dir="android/app/src/main/res/mipmap-${pair%%:*}"
+            sz="${pair##*:}"
+            if [ -d "$dir" ]; then
+              if command -v convert >/dev/null 2>&1; then
+                convert public/icon-512.png -resize "${sz}x${sz}" "$dir/ic_launcher.png"
+                convert public/icon-512.png -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
+                convert public/icon-512.png -resize "${sz}x${sz}" "$dir/ic_launcher_foreground.png"
+              else
+                cp public/icon-512.png "$dir/ic_launcher.png"
+                cp public/icon-512.png "$dir/ic_launcher_round.png"
+              fi
+            fi
+          done
+
+      - name: Build APK (Signed Release if keystore secret set, else Debug)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../daymark-android.apk
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release.keystore
+            ./gradlew assembleRelease
+            ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n 1)
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+            "$ZIPALIGN" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk app/build/outputs/apk/release/app-release-aligned.apk
+            "$APKSIGNER" sign \
+              --ks app/release.keystore \
+              --ks-pass "env:ANDROID_KEYSTORE_PASSWORD" \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --key-pass "env:ANDROID_KEY_PASSWORD" \
+              --out ../daymark-android.apk \
+              app/build/outputs/apk/release/app-release-aligned.apk
+          else
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../daymark-android.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -99,7 +136,7 @@ jobs:
         run: |
           cd desktop
           npm install
-          npx @electron/packager . Daymark --platform=win32 --arch=x64 --out=out --overwrite --ignore="^/out$"
+          npx @electron/packager . Daymark --platform=win32 --arch=x64 --icon=icon.ico --out=out --overwrite --ignore="^/out$"
           Compress-Archive -Path "out/Daymark-win32-x64/*" -DestinationPath "../daymark-windows-portable.zip" -Force
 
       - uses: actions/upload-artifact@v4

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDailyTotalsMap, calculateStreaks, getHeatLevel, getSubjectBreakdown } from '../stats';
-import { formatClock, formatDuration, toDateKey } from '../time';
+import { daysUntilDate, formatClock, formatDuration, splitSessionRangeByDate, toDateKey } from '../time';
 import type { StudySession, Subject } from '../../types';
 
 describe('time utilities', () => {
@@ -20,6 +20,24 @@ describe('time utilities', () => {
   it('formats local date keys consistently', () => {
     const d = new Date(2026, 11, 10, 14, 30, 0);
     expect(toDateKey(d)).toBe('2026-12-10');
+  });
+
+  it('splits midnight-crossing sessions accurately across dates', () => {
+    const start = new Date(2026, 11, 10, 23, 30, 0).getTime();
+    const end = new Date(2026, 11, 11, 0, 45, 0).getTime();
+    const chunks = splitSessionRangeByDate(start, end);
+    expect(chunks).toHaveLength(2);
+    expect(chunks[0].dateKey).toBe('2026-12-10');
+    expect(chunks[0].durationSec).toBe(1800);
+    expect(chunks[1].dateKey).toBe('2026-12-11');
+    expect(chunks[1].durationSec).toBe(2700);
+  });
+
+  it('computes calendar days until exam date', () => {
+    expect(daysUntilDate('2026-12-10', '2026-12-10')).toBe(0);
+    expect(daysUntilDate('2026-12-25', '2026-12-10')).toBe(15);
+    expect(daysUntilDate('2026-12-08', '2026-12-10')).toBe(-2);
+    expect(daysUntilDate('', '2026-12-10')).toBeNull();
   });
 });
 

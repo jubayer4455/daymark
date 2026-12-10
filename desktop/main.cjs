@@ -10,6 +10,7 @@ function createWindow() {
     backgroundColor: '#121210',
     autoHideMenuBar: true,
     title: 'Daymark — Study Timer & Daily Log',
+    icon: path.join(__dirname, 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

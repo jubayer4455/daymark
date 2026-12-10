@@ -27,6 +27,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   pomodoroLongBreakMin: 15,
   theme: 'dark',
   ambientSound: 'off',
+  keepScreenAwake: false,
+  targetExamTitle: '',
+  targetExamDate: '',
   updatedAt: 1
 };
 

@@ -42,6 +42,9 @@ export interface UserSettings {
   pomodoroLongBreakMin: number;
   theme: ThemeMode;
   ambientSound: AmbientSound;
+  keepScreenAwake: boolean;
+  targetExamTitle: string;
+  targetExamDate: string;
   updatedAt: number;
 }
 

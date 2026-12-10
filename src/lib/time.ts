@@ -66,3 +66,52 @@ export function createId(prefix: string): string {
   }
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 }
+
+export interface SplitDateChunk {
+  dateKey: string;
+  startTime: number;
+  endTime: number;
+  durationSec: number;
+}
+
+/** Split a study interval across local calendar midnights so daily totals stay exact. */
+export function splitSessionRangeByDate(startTime: number, endTime: number): SplitDateChunk[] {
+  if (endTime <= startTime) return [];
+  const totalSec = Math.floor((endTime - startTime) / 1000);
+  if (totalSec <= 0) return [];
+
+  const chunks: SplitDateChunk[] = [];
+  let cursor = startTime;
+  let remainingSec = totalSec;
+
+  while (cursor < endTime && remainingSec > 0) {
+    const d = new Date(cursor);
+    const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+    const sliceEnd = Math.min(endTime, nextMidnight);
+    const isLast = sliceEnd >= endTime;
+    const sliceSec = isLast ? remainingSec : Math.min(remainingSec, Math.floor((sliceEnd - cursor) / 1000));
+
+    if (sliceSec > 0) {
+      chunks.push({
+        dateKey: toDateKey(cursor),
+        startTime: cursor,
+        endTime: sliceEnd,
+        durationSec: sliceSec
+      });
+      remainingSec -= sliceSec;
+    }
+
+    if (sliceEnd >= endTime) break;
+    cursor = nextMidnight;
+  }
+
+  return chunks;
+}
+
+/** Whole local calendar days from todayKey until targetDateKey (0 = today, negative = past). */
+export function daysUntilDate(targetDateKey: string, todayKey = toDateKey()): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDateKey)) return null;
+  const target = parseDateKey(targetDateKey);
+  const today = parseDateKey(todayKey);
+  return Math.round((target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+}

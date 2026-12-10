@@ -138,6 +138,9 @@ create table if not exists public.user_settings (
   pomodoro_short_break_min integer not null default 5,
   pomodoro_long_break_min integer not null default 15,
   theme text not null default 'dark',
+  keep_screen_awake boolean not null default false,
+  target_exam_title text not null default '',
+  target_exam_date text not null default '',
   updated_at bigint not null
 );
 

@@ -26,7 +26,21 @@ import {
   signUpWithEmail,
   syncWithSupabase
 } from '../lib/supabaseSync';
-import { createId, toDateKey } from '../lib/time';
+import { createId, formatClock, splitSessionRangeByDate, toDateKey } from '../lib/time';
+
+interface WakeLockSentinelLike {
+  release: () => Promise<void>;
+}
+
+function sendStudyNotification(title: string, body: string): void {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+  try {
+    new Notification(title, { body, icon: './icon-192.png' });
+  } catch {
+    // Ignore environments disallowing Notification constructor
+  }
+}
 
 interface DaymarkContextValue {
   data: DaymarkData;
@@ -36,6 +50,7 @@ interface DaymarkContextValue {
   streaks: StreakResult;
   zenOpen: boolean;
   setZenOpen: (open: boolean) => void;
+  wakeLockSupported: boolean;
   // Timer actions
   setTimerMode: (mode: TimerMode) => void;
   setPomodoroPhase: (phase: PomodoroPhase) => void;
@@ -96,7 +111,9 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
   const completedPhaseRef = useRef<boolean>(false);
 
   const supabaseEnabled = isSupabaseConfigured();
+  const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
   const todayKey = toDateKey(nowMs);
+  const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
 
   // Sync theme class on document root
   useEffect(() => {
@@ -189,6 +206,50 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [syncMarker, cloudUser, supabaseEnabled]);
 
+  // Keep screen awake when enabled and timer is running
+  useEffect(() => {
+    if (!wakeLockSupported) return;
+    const shouldHold = data.activeTimer.status === 'running' && data.settings.keepScreenAwake;
+
+    const releaseLock = () => {
+      const lock = wakeLockRef.current;
+      wakeLockRef.current = null;
+      if (lock) void lock.release().catch(() => {});
+    };
+
+    const requestLock = async () => {
+      if (!shouldHold || wakeLockRef.current) return;
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
+        };
+        if (nav.wakeLock) {
+          wakeLockRef.current = await nav.wakeLock.request('screen');
+        }
+      } catch {
+        // Wake Lock may be denied on low battery or unsupported webview
+      }
+    };
+
+    if (shouldHold) {
+      void requestLock();
+    } else {
+      releaseLock();
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && shouldHold) {
+        wakeLockRef.current = null;
+        void requestLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      releaseLock();
+    };
+  }, [data.activeTimer.status, data.settings.keepScreenAwake, wakeLockSupported]);
+
   // Tick every 250ms while running; update every 60s when idle so todayKey stays fresh across midnight
   useEffect(() => {
     const isRunning = data.activeTimer.status === 'running';
@@ -206,6 +267,24 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
     return t.accumulatedMs;
   }, [data.activeTimer, nowMs]);
 
+  // Live browser tab title while timer runs
+  useEffect(() => {
+    const t = data.activeTimer;
+    if (t.status !== 'running') {
+      document.title = 'Daymark — Study Timer & Daily Log';
+      return;
+    }
+    const sec =
+      t.mode === 'pomodoro'
+        ? Math.max(0, Math.ceil((t.targetDurationMs - elapsedMs) / 1000))
+        : Math.floor(elapsedMs / 1000);
+    const subName =
+      t.mode === 'pomodoro' && t.pomodoroPhase !== 'focus'
+        ? 'Break'
+        : data.subjects.find((s) => s.id === t.subjectId)?.name ?? 'Focus';
+    document.title = `${formatClock(sec)} • ${subName} — Daymark`;
+  }, [data.activeTimer, data.subjects, elapsedMs]);
+
   // Auto-complete Pomodoro phase when countdown hits 0
   useEffect(() => {
     const t = data.activeTimer;
@@ -217,28 +296,30 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
     completedPhaseRef.current = true;
     focusAudio.playChime();
 
+    if (t.pomodoroPhase === 'focus') {
+      sendStudyNotification('Focus block complete', 'Time for a short break — session logged.');
+    } else {
+      sendStudyNotification('Break finished', 'Ready to start your next focus block.');
+    }
+
     setData((prev) => {
       const cur = prev.activeTimer;
       const now = Date.now();
-      const finishedSec = Math.round(cur.targetDurationMs / 1000);
       const startTime = now - cur.targetDurationMs;
-      const nextSessions =
-        cur.pomodoroPhase === 'focus' && finishedSec > 0
-          ? [
-              {
-                id: createId('ses'),
-                dateKey: toDateKey(startTime),
-                subjectId: cur.subjectId,
-                startTime,
-                endTime: now,
-                durationSec: finishedSec,
-                mode: 'pomodoro' as const,
-                note: cur.note.trim(),
-                updatedAt: now
-              },
-              ...prev.sessions
-            ]
-          : prev.sessions;
+      const chunks =
+        cur.pomodoroPhase === 'focus' ? splitSessionRangeByDate(startTime, now) : [];
+      const created: StudySession[] = chunks.map((c) => ({
+        id: createId('ses'),
+        dateKey: c.dateKey,
+        subjectId: cur.subjectId,
+        startTime: c.startTime,
+        endTime: c.endTime,
+        durationSec: c.durationSec,
+        mode: 'pomodoro',
+        note: cur.note.trim(),
+        updatedAt: now
+      }));
+      const nextSessions = created.length > 0 ? [...created.reverse(), ...prev.sessions] : prev.sessions;
 
       let nextPhase: PomodoroPhase = 'focus';
       let nextCycle = cur.pomodoroCycle;
@@ -326,6 +407,14 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
   const startTimer = useCallback(() => {
     const now = Date.now();
     setNowMs(now);
+    if (
+      data.activeTimer.mode === 'pomodoro' &&
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'default'
+    ) {
+      void Notification.requestPermission().catch(() => {});
+    }
     patchTimer((t) => {
       if (t.status === 'running') return t;
       return {
@@ -334,7 +423,7 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
         startedAtMs: now
       };
     });
-  }, [patchTimer]);
+  }, [data.activeTimer.mode, patchTimer]);
 
   const pauseTimer = useCallback(() => {
     const now = Date.now();
@@ -381,21 +470,27 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
     }
 
     const startTime = now - durationSec * 1000;
-    const session: StudySession = {
+    const chunks = splitSessionRangeByDate(startTime, now);
+    const created: StudySession[] = chunks.map((c) => ({
       id: createId('ses'),
-      dateKey: toDateKey(startTime),
+      dateKey: c.dateKey,
       subjectId: cur.subjectId,
-      startTime,
-      endTime: now,
-      durationSec,
+      startTime: c.startTime,
+      endTime: c.endTime,
+      durationSec: c.durationSec,
       mode: cur.mode,
       note: cur.note.trim(),
       updatedAt: now
-    };
+    }));
+
+    if (created.length === 0) {
+      resetTimer();
+      return null;
+    }
 
     setData((prev) => ({
       ...prev,
-      sessions: [session, ...prev.sessions],
+      sessions: [...created.reverse(), ...prev.sessions],
       activeTimer: {
         ...prev.activeTimer,
         status: 'idle',
@@ -406,7 +501,7 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
       }
     }));
 
-    return session;
+    return { ...created[0], durationSec };
   }, [data.activeTimer, resetTimer]);
 
   const addManualSession = useCallback(
@@ -675,6 +770,7 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
       streaks,
       zenOpen,
       setZenOpen,
+      wakeLockSupported,
       setTimerMode,
       setPomodoroPhase,
       setTimerSubject,
@@ -712,6 +808,7 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
       dailyMap,
       streaks,
       zenOpen,
+      wakeLockSupported,
       setTimerMode,
       setPomodoroPhase,
       setTimerSubject,

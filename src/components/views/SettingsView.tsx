@@ -1,13 +1,15 @@
 import React, { useRef, useState } from 'react';
-import { Cloud, Download, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Check, Cloud, Download, Edit2, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import { useDaymark } from '../../context/DaymarkContext';
 import { buildSessionsCsv, SUBJECT_COLORS } from '../../lib/storage';
 
 export const SettingsView: React.FC = () => {
   const {
     data,
+    wakeLockSupported,
     updateSettings,
     addSubject,
+    updateSubject,
     deleteSubject,
     importBackupJson,
     supabaseEnabled,
@@ -22,6 +24,9 @@ export const SettingsView: React.FC = () => {
 
   const [newSubName, setNewSubName] = useState('');
   const [newSubColor, setNewSubColor] = useState(SUBJECT_COLORS[0]);
+  const [editingSubId, setEditingSubId] = useState<string | null>(null);
+  const [editSubName, setEditSubName] = useState('');
+  const [editSubColor, setEditSubColor] = useState(SUBJECT_COLORS[0]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -73,6 +78,13 @@ export const SettingsView: React.FC = () => {
     if (!newSubName.trim()) return;
     addSubject(newSubName, newSubColor);
     setNewSubName('');
+  };
+
+  const handleSaveSubjectEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSubId || !editSubName.trim()) return;
+    updateSubject(editingSubId, { name: editSubName.trim(), color: editSubColor });
+    setEditingSubId(null);
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -164,6 +176,56 @@ export const SettingsView: React.FC = () => {
             />
           </div>
         </div>
+
+        <div className="mt-4 grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs text-[var(--text-muted)]">
+              Target Exam / Goal Label (optional)
+            </label>
+            <input
+              type="text"
+              maxLength={40}
+              placeholder="e.g. Final Exam"
+              value={data.settings.targetExamTitle}
+              onChange={(e) => updateSettings({ targetExamTitle: e.target.value })}
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-[var(--text-muted)]">
+              Target Exam Date (optional)
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={data.settings.targetExamDate}
+                onChange={(e) => updateSettings({ targetExamDate: e.target.value })}
+                className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
+              />
+              {data.settings.targetExamDate && (
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ targetExamDate: '', targetExamTitle: '' })}
+                  className="rounded-lg border border-[var(--border)] px-2.5 py-2 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {wakeLockSupported && (
+          <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-xs text-[var(--text-muted)]">
+            <input
+              type="checkbox"
+              checked={data.settings.keepScreenAwake}
+              onChange={(e) => updateSettings({ keepScreenAwake: e.target.checked })}
+              className="h-3.5 w-3.5 accent-[var(--accent)]"
+            />
+            <span>Keep screen awake automatically while study timer is running</span>
+          </label>
+        )}
       </section>
 
       {/* Subjects Manager */}
@@ -201,25 +263,83 @@ export const SettingsView: React.FC = () => {
         </form>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {activeSubjects.map((sub) => (
-            <div
-              key={sub.id}
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs text-[var(--text)]"
-            >
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: sub.color }} />
-              <span>{sub.name}</span>
-              {activeSubjects.length > 1 && (
+          {activeSubjects.map((sub) =>
+            editingSubId === sub.id ? (
+              <form
+                key={sub.id}
+                onSubmit={handleSaveSubjectEdit}
+                className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--accent)] bg-[var(--bg)] px-2.5 py-1.5"
+              >
+                <input
+                  type="text"
+                  autoFocus
+                  maxLength={28}
+                  value={editSubName}
+                  onChange={(e) => setEditSubName(e.target.value)}
+                  className="w-28 bg-transparent text-xs text-[var(--text)] focus:outline-none"
+                />
+                <div className="flex items-center gap-1">
+                  {SUBJECT_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setEditSubColor(c)}
+                      aria-label={`Color ${c}`}
+                      className={`h-3.5 w-3.5 rounded-full ${
+                        editSubColor === c ? 'ring-1 ring-[var(--text)] ring-offset-1 ring-offset-[var(--bg)]' : ''
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="submit"
+                  aria-label="Save subject"
+                  className="rounded p-0.5 text-[var(--success)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                </button>
                 <button
                   type="button"
-                  onClick={() => deleteSubject(sub.id)}
-                  aria-label={`Remove ${sub.name}`}
-                  className="text-[var(--text-faint)] hover:text-red-500"
+                  onClick={() => setEditingSubId(null)}
+                  aria-label="Cancel edit"
+                  className="rounded p-0.5 text-[var(--text-faint)] hover:bg-[var(--bg-subtle)]"
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
-              )}
-            </div>
-          ))}
+              </form>
+            ) : (
+              <div
+                key={sub.id}
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs text-[var(--text)]"
+              >
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: sub.color }} />
+                <span>{sub.name}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingSubId(sub.id);
+                    setEditSubName(sub.name);
+                    setEditSubColor(sub.color);
+                  }}
+                  aria-label={`Edit ${sub.name}`}
+                  className="text-[var(--text-faint)] hover:text-[var(--text)]"
+                >
+                  <Edit2 className="h-3 w-3" />
+                </button>
+                {activeSubjects.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => deleteSubject(sub.id)}
+                    aria-label={`Remove ${sub.name}`}
+                    className="text-[var(--text-faint)] hover:text-red-500"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            )
+          )}
         </div>
       </section>
 
