@@ -48,8 +48,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ onOpenLanding }) => {
     pauseTimer,
     finishAndLogTimer,
     updateSettings,
-    cloudUser,
-    supabaseEnabled
+    cloudUser
   } = useDaymark();
   const [tab, setTab] = useState<WorkspaceTab>('timer');
 
@@ -162,11 +161,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ onOpenLanding }) => {
             <div className="flex items-center gap-2 px-2 text-[11px] text-[var(--text-muted)]">
               <Cloud className="h-3.5 w-3.5 text-[var(--text-faint)]" />
               <span>
-                {supabaseEnabled
-                  ? cloudUser
-                    ? 'Cloud sync ready'
-                    : 'Not signed in'
-                  : 'Offline local mode'}
+                {cloudUser ? 'Device + cloud sync' : 'Saved on this device'}
               </span>
             </div>
             {!isPackaged && onOpenLanding && (

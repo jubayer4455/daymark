@@ -388,23 +388,16 @@ export const SettingsView: React.FC = () => {
         <div className="flex items-center gap-2">
           <Cloud className="h-4 w-4 text-[var(--accent)]" />
           <h3 className="text-sm font-semibold text-[var(--text)]">
-            Cloud Sync (Optional Supabase)
+            Device Storage &amp; Optional Sync
           </h3>
         </div>
 
         {!supabaseEnabled ? (
           <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-            Running in <strong className="text-[var(--text)]">100% Offline Local Mode</strong>. If
-            you want cross-device sync between your phone APK and laptop, add{' '}
-            <code className="rounded bg-[var(--bg-subtle)] px-1 py-0.5 text-[11px]">
-              VITE_SUPABASE_URL
-            </code>{' '}
-            and{' '}
-            <code className="rounded bg-[var(--bg-subtle)] px-1 py-0.5 text-[11px]">
-              VITE_SUPABASE_ANON_KEY
-            </code>{' '}
-            in Vercel / <code className="rounded bg-[var(--bg-subtle)] px-1 py-0.5 text-[11px]">.env</code>{' '}
-            and run <code className="rounded bg-[var(--bg-subtle)] px-1 py-0.5 text-[11px]">supabase/schema.sql</code>.
+            Running in <strong className="text-[var(--text)]">100% On-Device Local Mode</strong>.
+            All timers, study logs, subjects, and tasks save directly in your device&apos;s local
+            storage with zero account or server needed. Use Backup &amp; Export above anytime to
+            transfer records.
           </p>
         ) : cloudUser ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
@@ -437,7 +430,12 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleAuthSubmit} className="mt-3 max-w-sm space-y-2.5">
+          <div className="mt-2 space-y-3">
+            <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+              All study records already save automatically in this browser&apos;s local storage.
+              Sign in below only if you want optional multi-device backup.
+            </p>
+            <form onSubmit={handleAuthSubmit} className="max-w-sm space-y-2.5">
             <div className="flex gap-2 text-xs">
               <button
                 type="button"
@@ -482,7 +480,8 @@ export const SettingsView: React.FC = () => {
             >
               {authMode === 'signin' ? 'Sign In & Sync' : 'Create Sync Account'}
             </button>
-          </form>
+            </form>
+          </div>
         )}
 
         {syncError && <p className="mt-2 text-xs text-red-500">{syncError}</p>}
